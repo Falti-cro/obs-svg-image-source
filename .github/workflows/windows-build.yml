@@ -145,6 +145,24 @@ jobs:
             Write-Host ($_.FullName.Substring($stage.Length + 1))
           }
 
+      - name: Build portable ZIP
+        shell: pwsh
+        run: |
+          $portable = Join-Path $pwd "SVG-Image-v${{ env.PLUGIN_BUILD_VERSION }}-portable"
+          if (Test-Path $portable) { Remove-Item $portable -Recurse -Force }
+          New-Item -ItemType Directory -Path $portable | Out-Null
+          Copy-Item (Join-Path $pwd "stage/*") $portable -Recurse -Force
+          $zip = Join-Path $pwd "SVG-Image-v${{ env.PLUGIN_BUILD_VERSION }}-portable.zip"
+          Compress-Archive -Path (Join-Path $portable "*") -DestinationPath $zip -Force
+          if (!(Test-Path $zip)) { throw "Portable ZIP not found: $zip" }
+
+      - name: Upload portable ZIP
+        uses: actions/upload-artifact@v6
+        with:
+          name: SVG-Image-v${{ env.PLUGIN_BUILD_VERSION }}-portable
+          path: SVG-Image-v${{ env.PLUGIN_BUILD_VERSION }}-portable.zip
+          if-no-files-found: error
+
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup --yes --no-progress
@@ -174,4 +192,7 @@ jobs:
           generate_release_notes: true
           tag_name: v${{ env.PLUGIN_BUILD_VERSION }}
           target_commitish: ${{ github.sha }}
-          files: installer-output/SVG-Image-Setup-v${{ env.PLUGIN_BUILD_VERSION }}.exe
+          overwrite_files: true
+          files: |
+            installer-output/SVG-Image-Setup-v${{ env.PLUGIN_BUILD_VERSION }}.exe
+            SVG-Image-v${{ env.PLUGIN_BUILD_VERSION }}-portable.zip
